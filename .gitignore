@@ -1,0 +1,3 @@
+# Private family data: never commit. It lives only on this Mac and, later, in the private Supabase database.
+data/*.json
+.DS_Store

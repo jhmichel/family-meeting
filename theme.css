@@ -1,0 +1,75 @@
+/* Design Vault: aesthetics/soft-minimal + palettes/lavender-mist + typography/soft-geometric. See DESIGN.md. */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400..700&family=Manrope:wght@400..700&display=swap');
+
+:root {
+  color-scheme: light;
+  --bg: #F7F6FA;
+  --surface: #FFFFFF;
+  --surface-elevated: #FFFFFF;
+  --border: #E2DFEA;
+  --border-strong: #857F96;
+  --text: #2A2233;
+  --text-muted: #5E566B;
+  --accent: #6D5BC9;
+  --accent-foreground: #FFFFFF;
+  --accent-hover: #5A48B3;
+  --accent-subtle: #ECE8F8;
+  --ring: #6D5BC9;
+  --success: #2E7D5B;
+  --warning: #9A5B00;
+  --danger: #C0392B;
+  --warning-subtle: #FBF1E2;
+  --danger-subtle: #FBE7E4;
+  --success-subtle: #E2F1E9;
+
+  /* Person tags (extension, always paired with the name) */
+  --p-c1-bg: #DDEFE5; --p-c1: #1F5A3E;
+  --p-c2-bg: #F6DFE8;  --p-c2: #7A2848;
+  --p-c3-bg: #DDE6F7;  --p-c3: #264A80;
+  --p-other-bg: #ECE8F8;   --p-other: #4A3C99;
+
+  --font-display: 'Outfit', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --shadow-sm: 0 1px 2px rgb(40 30 80 / 0.04);
+  --shadow-md: 0 4px 16px -4px rgb(40 30 80 / 0.08);
+  --shadow-lg: 0 16px 40px -12px rgb(40 30 80 / 0.14);
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --ease-out: cubic-bezier(.2, .8, .2, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #16131C;
+    --surface: #1F1B28;
+    --surface-elevated: #292434;
+    --border: #373047;
+    --border-strong: #7C7391;
+    --text: #EEEAF5;
+    --text-muted: #B0A8C0;
+    --accent: #A596F0;
+    --accent-foreground: #16131C;
+    --accent-hover: #B8ACF5;
+    --accent-subtle: #2D2850;
+    --ring: #A596F0;
+    --success: #5FCB9A;
+    --warning: #E5A445;
+    --danger: #F27C7C;
+    --warning-subtle: #3A2C14;
+    --danger-subtle: #3D1E1E;
+    --success-subtle: #173327;
+    --p-c1-bg: #1C3A2C; --p-c1: #A6E3C4;
+    --p-c2-bg: #44202F;  --p-c2: #F5B8CF;
+    --p-c3-bg: #1E2E4A;  --p-c3: #B5CCF5;
+    --p-other-bg: #2D2850;   --p-other: #CFC6F7;
+    --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.25);
+    --shadow-md: 0 6px 20px -6px rgb(0 0 0 / 0.40);
+    --shadow-lg: 0 20px 48px -14px rgb(0 0 0 / 0.55);
+  }
+}
