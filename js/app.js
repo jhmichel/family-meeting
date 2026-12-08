@@ -1,4 +1,5 @@
 import * as M from './model.js';
+import { cloud } from './sync.js';
 
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -34,23 +35,88 @@ let S = M.load();
 let week, step = 'week', pickRoutine = null, pickDays = new Set();
 
 /* ---------- Init ---------- */
+async function localState() {
+  if (S) return;
+  let seed = {};
+  try { seed = await fetch('data/family-seed.json').then(r => r.ok ? r.json() : {}); } catch { /* no private seed: blank family */ }
+  S = M.seedState(seed);
+  try {
+    const legacy = await fetch('data/legacy.json').then(r => { if (!r.ok) throw 0; return r.json(); });
+    const n = M.importLegacy(S, legacy);
+    linkRoutines();
+    setTimeout(() => toast(`Imported ${n} past meetings from the old site`), 400);
+  } catch { /* no legacy file: start fresh */ }
+  M.save(S);
+}
+
 async function init() {
-  if (!S) {
-    let seed = {};
-    try { seed = await fetch('data/family-seed.json').then(r => r.ok ? r.json() : {}); } catch { /* no private seed: blank family */ }
-    S = M.seedState(seed);
-    try {
-      const legacy = await fetch('data/legacy.json').then(r => r.json());
-      const n = M.importLegacy(S, legacy);
-      linkRoutines();
-      setTimeout(() => toast(`Imported ${n} past meetings from the old site`), 400);
-    } catch { /* no legacy file: start fresh */ }
-    M.save(S);
+  if (cloud.enabled) {
+    cloud.onStatus(syncChip);
+    let signedIn = false;
+    try { signedIn = await cloud.init(); } catch { toast('Could not reach the family database. Working on this device only.'); }
+    if (!signedIn && navigator.onLine && cloud.status !== 'error') return signInScreen();
+    if (signedIn) return boot();
   }
+  await localState();
+  start();
+}
+
+// Signed in: the database copy wins. If the database is empty, this device's data is uploaded.
+async function boot() {
+  try {
+    if (!(await cloud.isMember())) return signInScreen(`${cloud.email()} isn't on the family list yet. Add it to the members table in Supabase, then sign in again.`, true);
+    const remote = await cloud.pull();
+    if (remote) { S = remote; M.save(S); }
+    else { await localState(); await cloud.push(S); toast('Family data uploaded to your private database'); }
+    cloud.listen(data => { S = data; M.save(S); render(); toast('Updated from another device'); });
+    cloud.onStatus(syncChip); syncChip(cloud.status === 'local' ? 'synced' : cloud.status);
+  } catch {
+    await localState(); syncChip('offline');
+  }
+  start();
+}
+
+function start() {
   const thisWeek = M.mondayOf(M.today());
   week = S.meetings[thisWeek]?.status === 'done' ? M.addDays(thisWeek, 7) : thisWeek;
   render();
   setInterval(tick, 1000);
+}
+
+const persist = () => { M.save(S); if (cloud.enabled && cloud.email()) cloud.queue(S); };
+
+function signInScreen(msg = '', member = false) {
+  let email = '';
+  const draw = (stage, note = msg) => {
+    $('#app').innerHTML = `<main class="shell" style="grid-template-columns:minmax(0,480px);justify-content:center;padding-top:10vh">
+      <form class="card start focal" id="signin">
+        <h2 class="t">Sign In</h2>
+        <p>${stage === 'email' ? 'Enter your email and we\'ll send you a sign-in code. Only family members on the list can get in.' : `We sent a code to ${esc(email)}. Enter it below.`}</p>
+        ${note ? `<p class="att bad" style="border:0;padding:0">${I.bad}<span>${esc(note)}</span></p>` : ''}
+        ${stage === 'email' ? `<label class="f" style="width:100%">Email<input class="in" type="email" name="email" required autocomplete="email" value="${esc(email)}"></label>`
+          : `<label class="f" style="width:100%">Sign-In Code<input class="in" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,8}" maxlength="8"></label>`}
+        <div class="row"><button class="btn pri">${stage === 'email' ? 'Email Me a Code' : 'Sign In'}</button>${stage === 'code' ? '<button type="button" class="btn ghost" data-back>Use a Different Email</button>' : ''}${member ? '<button type="button" class="btn ghost" data-out>Sign Out</button>' : ''}</div>
+      </form></main>`;
+    const f = $('#signin');
+    f.querySelector('input')?.focus();
+    f.querySelector('[data-back]')?.addEventListener('click', () => draw('email', ''));
+    f.querySelector('[data-out]')?.addEventListener('click', async () => { await cloud.signOut(); draw('email', ''); });
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      const btn = f.querySelector('.pri'); btn.disabled = true;
+      try {
+        if (stage === 'email') { email = f.elements.email.value.trim(); await cloud.sendCode(email); draw('code', ''); }
+        else { await cloud.verify(email, f.elements.code.value.trim()); boot(); }
+      } catch (e) { btn.disabled = false; draw(stage, e?.message || 'Something went wrong. Try again.'); }
+    });
+  };
+  draw('email');
+}
+
+const SYNC = { synced: ['Synced', ''], saving: ['Saving', ''], offline: ['Offline, Saved Here', 'over'], error: ['Sync Problem', 'over'] };
+function syncChip(s) {
+  const el = $('#sync'); if (!el || !SYNC[s]) return;
+  el.querySelector('span').textContent = SYNC[s][0]; el.className = 'chip ' + SYNC[s][1];
 }
 function linkRoutines() {
   for (const m of Object.values(S.meetings)) for (const e of m.events) {
@@ -59,7 +125,7 @@ function linkRoutines() {
   }
 }
 const meeting = () => S.meetings[week];
-const commit = () => { const m = meeting(); if (m) m.updatedAt = new Date().toISOString(); M.save(S); render(); };
+const commit = () => { const m = meeting(); if (m) m.updatedAt = new Date().toISOString(); persist(); render(); };
 
 // Tag color by person order (c1..c3), so no names are needed in the stylesheet.
 const whoCls = name => { const i = S.people.filter(p => p.role !== 'group' && p.role !== 'helper').findIndex(p => p.name === name); return i < 0 ? '' : 'c' + ((i % 3) + 1); };
@@ -81,6 +147,7 @@ function bar(m) {
       <button class="icon-btn" data-act="week" data-n="7" aria-label="Next week">${I.right}</button>
     </div>
     <span class="grow"></span>
+    ${cloud.enabled && cloud.email() ? `<button class="chip" id="sync" data-act="account" title="Signed in as ${esc(cloud.email())}">${I.check}<span>${(SYNC[cloud.status] || SYNC.synced)[0]}</span></button>` : ''}
     ${m ? `<button class="chip" id="timer" data-act="timer" title="Start or restart the meeting timer">${I.clock}<span id="tt">${timerText(m)}</span></button>
     <button class="btn pri" data-act="finish">${I.check}${m.status === 'done' ? 'Meeting Finished' : 'Finish Meeting'}</button>` : ''}
   </header>`;
@@ -156,13 +223,14 @@ function weekView(m, issues) {
     </div>`;
 }
 
+const timeHtml = e => { const [a, b] = M.fmtRange(e.start, e.end).split(' to '); return esc(a) + (b ? ` <span class="to">to ${esc(b)}</span>` : ''); };
 function evRow(e, prev) {
   const p = S.people.find(p => p.name === e.who);
   const oneOff = !e.routineId;
   const suggest = oneOff && prev && !S.routines.some(r => r.who === e.who && r.title === e.title) && prev.events.some(x => x.who === e.who && x.title === e.title);
   return `<div class="ev${e.include ? '' : ' off'}">
     <input type="checkbox" data-act="toggle" data-id="${e.id}" ${e.include ? 'checked' : ''} aria-label="${esc(e.title)} is happening">
-    <time>${esc(M.fmtRange(e.start, e.end))}</time>
+    <time>${timeHtml(e)}</time>
     <span class="what"><b>${esc(e.title)}${oneOff ? '<span class="tag">One-Off</span>' : ''}</b><small>${esc(e.place)}${p?.needsRide ? ` &middot; <span class="ride">Ride: ${esc(e.ride || 'Not set')}</span>` : ''}</small>
       ${suggest ? `<button class="btn sec sm" style="margin-top:4px" data-act="make-regular" data-id="${e.id}">Make This a Regular?</button>` : ''}</span>
     <span class="who ${whoCls(e.who)}">${esc(e.who)}</span>
@@ -385,6 +453,7 @@ document.addEventListener('click', ev => {
     case 'done': { if (!m.stepsDone.includes(b.dataset.id)) m.stepsDone.push(b.dataset.id); const i = STEPS.findIndex(s => s[0] === b.dataset.id); step = STEPS[i + 1]?.[0] || step; commit(); window.scrollTo({ top: 0, behavior: 'smooth' }); break; }
     case 'timer': m.startedAt = new Date().toISOString(); commit(); break;
     case 'finish': finishDialog(); break;
+    case 'account': openDialog(`<h3>Family Sync</h3><p style="margin:0">Signed in as <b>${esc(cloud.email())}</b>. Changes save to your private family database and show up on your other devices.</p><div class="acts2"><button class="btn ghost" value="out" formnovalidate>Sign Out</button><button class="btn pri" value="ok">Done</button></div>`, async (fd, v) => { if (v === 'out') { await cloud.signOut(); location.reload(); } }); break;
     case 'new-event': eventDialog(null, b.dataset.date); break;
     case 'edit-event': eventDialog(m.events.find(e => e.id === b.dataset.id)); break;
     case 'make-regular': { const e = m.events.find(x => x.id === b.dataset.id); const days = [...new Set(m.events.filter(x => x.who === e.who && x.title === e.title).map(x => M.isoDow(x.date)))]; routineForm({ who: e.who, title: e.title, place: e.place, start: e.start, end: e.end, days, ride: e.ride }); break; }
@@ -397,7 +466,7 @@ document.addEventListener('click', ev => {
     case 'dismiss': m.dismissed.push(...issues[Number(b.dataset.n)].keys); commit(); break;
     case 'del-prayer': m.prayers.splice(Number(b.dataset.i), 1); commit(); break;
     case 'del-look': S.lookahead = S.lookahead.filter(x => x.id !== b.dataset.id); commit(); break;
-    case 'save-pickup-default': S.pickupDefaults = JSON.parse(JSON.stringify(m.pickups)); M.save(S); toast('Saved as your usual pickup pattern'); break;
+    case 'save-pickup-default': S.pickupDefaults = JSON.parse(JSON.stringify(m.pickups)); persist(); toast('Saved as your usual pickup pattern'); break;
     case 'pickup-time': openDialog(`<h3>Kids Pickup Time</h3><label class="f">Time<input class="in" type="time" name="t" value="${S.settings.kidsPickupTime}"></label><div class="acts2"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn pri" value="save">Save Time</button></div>`, (fd, v) => { if (v === 'save' && fd.get('t')) { S.settings.kidsPickupTime = fd.get('t'); commit(); } }); break;
   }
 });
@@ -406,7 +475,7 @@ document.addEventListener('change', ev => {
   if (t.dataset.act === 'toggle') { m.events.find(e => e.id === t.dataset.id).include = t.checked; commit(); }
   if (t.dataset.act === 'pickup') { m.pickups[t.dataset.g][t.dataset.d] = t.value; commit(); }
 });
-document.addEventListener('input', ev => { const t = ev.target; if (t.dataset.act === 'notes') { meeting().notes = t.value; M.save(S); } });
+document.addEventListener('input', ev => { const t = ev.target; if (t.dataset.act === 'notes') { meeting().notes = t.value; persist(); } });
 document.addEventListener('submit', ev => {
   const f = ev.target; if (f.closest('dialog')) return; ev.preventDefault();
   const m = meeting(), fd = new FormData(f);

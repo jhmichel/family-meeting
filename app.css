@@ -55,20 +55,22 @@ h2.t{font:600 32px/1.05 var(--font-display);margin:0 0 6px;letter-spacing:-.01em
 .who.c3{background:var(--p-c3-bg);color:var(--p-c3)}
 
 /* Week list */
-.day{padding:12px 20px;border-top:1px solid var(--border)}.day:first-child{border-top:0}
-.dh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:2px}
+.day{padding:18px 24px 14px;border-top:1px solid var(--border)}.day:first-child{border-top:0}
+.dh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .dh b{font:600 18px var(--font-display)}.dh span{font-size:13px;color:var(--text-muted)}
-.ev{display:grid;grid-template-columns:40px 132px minmax(0,1fr) auto auto;align-items:center;gap:10px;min-height:52px}
+.ev{display:grid;grid-template-columns:40px 172px minmax(0,1fr) auto auto;align-items:center;column-gap:20px;min-height:60px;padding:6px 0}
+.ev + .ev{border-top:1px dashed color-mix(in srgb,var(--border) 70%,transparent)}
 .ev input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent);margin:0 9px;cursor:pointer}
-.ev time{font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;white-space:nowrap}
-.ev .what b{display:block;font-size:15px;font-weight:700}
-.ev .what small{color:var(--text-muted);font-size:13px}
+.ev time{font-variant-numeric:tabular-nums;font-weight:600;font-size:14px;white-space:nowrap;color:var(--text)}
+.ev time .to{color:var(--text-muted);font-weight:500}
+.ev .what b{display:block;font-size:15px;font-weight:700;line-height:1.3}
+.ev .what small{display:block;color:var(--text-muted);font-size:13px;margin-top:2px}
 .ev .what .ride{color:var(--text-muted)}
 .ev.off{opacity:.45}.ev.off .what b{text-decoration:line-through}
 .tag{font-size:11px;font-weight:700;color:var(--accent);background:var(--accent-subtle);border-radius:999px;padding:1px 8px;margin-left:6px;vertical-align:2px}
-.pk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted);padding:2px 0 4px 50px;flex-wrap:wrap}
+.pk{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--text-muted);padding:8px 0 2px 60px;flex-wrap:wrap}
 .pk.warn{color:var(--warning);font-weight:700}
-.empty-day{font-size:13px;color:var(--text-muted);padding:6px 0 6px 50px}
+.empty-day{font-size:13px;color:var(--text-muted);padding:8px 0 8px 60px}
 .foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 20px;border-top:1px solid var(--border)}
 .foot span{font-size:14px;color:var(--text-muted)}
 .add-day{border:0;background:transparent;color:var(--accent);font-weight:700;font-size:13px;cursor:pointer;min-height:36px;padding:0 10px;border-radius:999px}
@@ -130,12 +132,13 @@ dialog::backdrop{background:rgb(20 14 40/.35)}
 /* Toast */
 .toast{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--text);color:var(--bg);padding:12px 18px;border-radius:999px;font-weight:600;font-size:14px;box-shadow:var(--shadow-lg);z-index:20}
 
+@media (max-width:1320px){.shell{grid-template-columns:190px minmax(0,1fr) 270px;gap:20px;padding:20px}.ev{grid-template-columns:36px 150px minmax(0,1fr) auto auto;column-gap:16px}.pk,.empty-day{padding-left:52px}}
 @media (max-width:1150px){.shell{grid-template-columns:210px minmax(0,1fr)}.side{grid-column:1/-1;position:static;grid-template-columns:repeat(auto-fit,minmax(280px,1fr))}}
 @media (max-width:780px){
   .shell{grid-template-columns:minmax(0,1fr);padding:16px;gap:16px}
   .rail{position:static}.rail ol{display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}.rail li{flex:none}.rail button{width:auto}
   .bar{padding:10px 16px}
-  .ev{grid-template-columns:40px minmax(0,1fr) auto}.ev time{grid-column:2;grid-row:1}.ev .what{grid-column:2}.ev .who{grid-column:3;grid-row:1}.ev .icon-btn{grid-column:3;grid-row:2;justify-self:end}
-  .day{padding:12px 14px}
+  .ev{grid-template-columns:40px minmax(0,1fr) auto;column-gap:12px}.ev time{grid-column:2;grid-row:1}.ev .what{grid-column:2}.ev .who{grid-column:3;grid-row:1}.ev .icon-btn{grid-column:3;grid-row:2;justify-self:end}
+  .day{padding:14px 14px 10px}.pk,.empty-day{padding-left:52px}
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
